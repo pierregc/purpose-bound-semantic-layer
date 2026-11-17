@@ -30,3 +30,4 @@ What becomes easier, what becomes harder, what we must watch.
 | ADR | Title | Status |
 |---|---|---|
 | [0001](0001-spec-driven-workflow.md) | Spec-driven workflow on GitHub Issues and Projects | accepted |
+| [0002](0002-stack.md) | Stack | accepted |
