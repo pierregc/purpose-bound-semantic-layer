@@ -1,0 +1,32 @@
+name: Spec
+description: A contract or a one-page feature spec to write before any code.
+labels: [spec]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: What needs to be specified and why now.
+    validations:
+      required: true
+  - type: textarea
+    id: questions
+    attributes:
+      label: Questions the spec must answer
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: input
+    id: file
+    attributes:
+      label: Spec file
+      description: File to write under specs/.
+      placeholder: specs/features/short-title.md
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: What this spec does not cover.
