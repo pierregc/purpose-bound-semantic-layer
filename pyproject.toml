@@ -9,6 +9,8 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+    "duckdb>=2.0.1",
+    "faker>=40.63.0",
     "hypothesis>=6.130",
     "mypy>=1.18",
     "pytest>=8.4",
@@ -29,8 +31,9 @@ select = ["E", "W", "F", "I", "UP", "B", "SIM", "RUF"]
 [tool.mypy]
 strict = true
 python_version = "3.13"
-files = ["src", "tests"]
+files = ["src", "tests", "prototypes"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "prototypes"]
+pythonpath = ["."]
 addopts = ["--import-mode=importlib"]
