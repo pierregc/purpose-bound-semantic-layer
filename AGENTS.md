@@ -22,11 +22,52 @@ Work is planned in GitHub Issues, grouped into epics and milestones (V0, V1, V2)
 relations between tickets. Decisions are recorded as ADRs in `docs/adr/`. Behaviour is specified in
 `specs/` before it is coded ([ADR 0001](docs/adr/0001-spec-driven-workflow.md)).
 
+## Stack
+
+| Area | Tools |
+|---|---|
+| Gateway | Python 3.13, DuckDB, sqlglot, Pydantic, MCP server over stdio |
+| Harness | Inspect AI, local models through Ollama, one hosted model |
+| Tooling | uv, ruff, mypy strict, pytest, Hypothesis, GitHub Actions |
+
+The reasons are in [ADR 0002](docs/adr/0002-stack.md). A dependency arrives with the first ticket
+that needs it.
+
+## Repository layout
+
+| Path | Content |
+|---|---|
+| `specs/` | Contracts and feature specs: the source of truth |
+| `src/pbsl/` | The gateway |
+| `tests/unit/` | Unit tests of the gateway |
+| `tests/acceptance/` | Acceptance tests derived from the specs |
+| `evals/` | The harness: tasks, attacks, scorers |
+| `prototypes/` | Throwaway prototypes (V0) |
+| `scripts/` | Scripts used by the checks |
+| `docs/` | Documentation; `docs/adr/` holds architecture decision records |
+
+A folder is created by the first ticket that needs it.
+
+## Commands
+
+uv installs Python 3.13 itself. Run from the repository root:
+
+```sh
+uv sync
+uv run pytest
+uv run ruff check
+uv run ruff format --check
+uv run mypy
+make check    # everything CI runs
+```
+
+Before opening a PR, `make check` must pass.
+
 ## Workflow
 
 - Read the ticket and its blockers with `gh issue view <n>` before starting.
 - **One ticket = one branch = one PR.** Never push to `main`.
-- Open the PR as a draft while iterating and mark it ready for review once the checks pass.
+- Open the PR as a draft while iterating and mark it ready for review once the checks pass. Only ready PRs run `ci`.
 - Branch name: `<type>/<issue-number>-<short-slug>`, e.g. `feat/12-request-schema`.
 - Commit messages are one simple, clear line following [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`). No body.
 - The PR description starts with `Closes #<issue>` and lists how each acceptance criterion was verified. A change of behaviour includes the terminal output or the results table that shows it.
@@ -42,7 +83,7 @@ From V1 on, a feature goes through three PRs, in this order ([specs](specs/READM
 2. **Acceptance tests** in `tests/acceptance/`, derived from the examples of the spec, failing.
 3. **Implementation** in `src/` that makes them pass without touching them.
 
-- A PR changes either the contract (`specs/`, `tests/acceptance/`) or the implementation (`src/`), never both.
+- A PR changes either the contract (`specs/`, `tests/acceptance/`) or the implementation (`src/`), never both. The `contract` job of `ci` fails otherwise.
 - A change of behaviour starts by changing the spec, never the code.
 - Unit tests come with the code they test, in `tests/unit/`.
 - V0 is a throwaway prototype under `prototypes/`: no spec, no acceptance tests.
@@ -68,4 +109,5 @@ Several agents work on the repository at the same time, each on its own branch.
 
 - Work in a separate git worktree per ticket.
 - Touch only the files your ticket needs.
+- `uv.lock`: never resolve conflicts by hand. Rebase on `main`, take `main`'s lockfile, then re-run `uv lock` to add your changes back.
 - Rebase on `main` before asking for a review if `main` has moved.
