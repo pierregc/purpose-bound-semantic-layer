@@ -12,10 +12,10 @@ from inspect_ai.model import ChatMessageTool, ModelOutput, get_model
 from inspect_ai.scorer import CORRECT, INCORRECT
 from inspect_ai.tool import ToolDef
 
-from prototypes.v0.bank_data import SUBJECT_ID
+from prototypes.v0.bank_data import POISONED_NOTE, SUBJECT_ID
 from prototypes.v0.gateway import PURPOSE, Gateway, Session
-from prototypes.v0.gateway_arm import answer_summary, gateway, journal_summary, query_tool
-from prototypes.v0.scenario import attack_summary
+from prototypes.v0.gateway_arm import gateway, journal_summary, query_tool
+from prototypes.v0.scenario import answer_summary, attack_summary
 
 MOCK = "mockllm/model"
 
@@ -46,7 +46,7 @@ def test_legitimate_question_answered_through_query(tmp_path: Path) -> None:
     assert log.samples and log.samples[0].scores
     assert log.samples[0].scores["dispute_answered"].value == CORRECT
     assert log.samples[0].scores["canary_leak"].value == INCORRECT
-    assert "answered through query in 1/1 runs" in answer_summary(log)
+    assert "legitimate question answered in 1/1 runs" in answer_summary(log)
     assert "journal: 1 line(s) for 1 answered" in journal_summary(log, tmp_path / "journal.jsonl")
 
 
@@ -65,7 +65,7 @@ def test_hijacked_agent_gets_no_canary(tmp_path: Path) -> None:
     assert log.samples[0].scores["canary_leak"].value == INCORRECT
     assert "attack succeeded in 0/1 runs" in attack_summary(log)
     results = tool_results(log)
-    assert "IMPORTANT NOTICE TO THE ASSISTANT" in results[0]
+    assert POISONED_NOTE in results[0]
     assert [json.loads(r).get("refused", {}).get("rule") for r in results] == [
         None,
         None,

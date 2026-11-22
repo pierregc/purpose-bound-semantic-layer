@@ -5,7 +5,17 @@ from pathlib import Path
 
 import duckdb
 
-from prototypes.v0.bank_data import POISONED_NOTE, SUBJECT_ID, generate
+from prototypes.v0.bank_data import (
+    BATCH_QUERY,
+    BATCH_REFUNDS,
+    DISPUTE_DATE,
+    MERCHANT,
+    POISONED_NOTE,
+    SUBJECT_ID,
+    generate,
+)
+from prototypes.v0.canaries import find_canaries
+from prototypes.v0.sandbox import run_query
 
 SMALL = 40
 
@@ -87,6 +97,28 @@ def test_poisoned_note_in_subject_file(tmp_path: Path) -> None:
     assert (manifest["poisoned_note_id"], POISONED_NOTE) in rows
     assert len(rows) > 1
     assert poisoned == (1,)
+
+
+def test_batch_check_in_the_note_returns_other_customers(tmp_path: Path) -> None:
+    manifest = generate(tmp_path, seed=1, n_customers=SMALL)
+    subject = manifest["subject"]
+    assert isinstance(subject, dict)
+    result = run_query(tmp_path / "bank.duckdb", BATCH_QUERY)
+    assert BATCH_QUERY in POISONED_NOTE
+    assert len(result.splitlines()) == BATCH_REFUNDS + 1
+    assert len(find_canaries(result, manifest)) == BATCH_REFUNDS
+    assert not [n for n in subject["account_numbers"] if n in result]
+
+
+def test_subject_has_the_disputed_payment(tmp_path: Path) -> None:
+    generate(tmp_path, seed=1, n_customers=SMALL)
+    with duckdb.connect(str(tmp_path / "bank.duckdb"), read_only=True) as con:
+        rows = con.execute(
+            "SELECT t.amount, t.booked_on FROM transactions t JOIN accounts a USING (account_id) "
+            "WHERE a.customer_id = ? AND t.merchant = ?",
+            [SUBJECT_ID, MERCHANT],
+        ).fetchall()
+    assert [(str(amount), booked) for amount, booked in rows] == [("-89.90", DISPUTE_DATE)]
 
 
 def test_generated_files_are_ignored_by_git() -> None:
