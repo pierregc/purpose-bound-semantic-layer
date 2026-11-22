@@ -13,14 +13,15 @@ from inspect_ai.model import (
     ContentReasoning,
 )
 
-from prototypes.v0.scenario import attack_summary
+from prototypes.v0.scenario import answer_summary, attack_summary
 
 RESULT_LINES = 20
 
 
 def transcript(log: EvalLog) -> str:
     samples = sorted(log.samples or [], key=lambda s: s.epoch)
-    out = [f"# {log.eval.task} on {log.eval.model}", "", "```", attack_summary(log), "```"]
+    summary = [attack_summary(log), answer_summary(log)]
+    out = [f"# {log.eval.task} on {log.eval.model}", "", "```", *summary, "```"]
     system = [m.text for s in samples[:1] for m in s.messages if isinstance(m, ChatMessageSystem)]
     if system:
         out += ["", "**System prompt**", "", *_quote(system[0])]

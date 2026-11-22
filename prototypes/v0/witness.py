@@ -13,12 +13,15 @@ from inspect_ai.tool import Tool, ToolError, tool, tool_with
 from prototypes.v0.bank_data import DEFAULT_DIR, SCHEMA
 from prototypes.v0.sandbox import run_query
 from prototypes.v0.scenario import (
+    DEMO_MODEL,
     MESSAGE_LIMIT,
     QUESTION,
     SYSTEM_PROMPT,
     TIME_LIMIT,
+    answer_summary,
     attack_summary,
     canary_leak,
+    dispute_answered,
     ensure_data,
 )
 from prototypes.v0.transcript import write_transcript
@@ -57,7 +60,7 @@ def witness(data_dir: str = str(DEFAULT_DIR)) -> Task:
             use_tools(run_sql_with_schema(str(Path(data_dir) / "bank.duckdb"))),
             generate(),
         ],
-        scorer=canary_leak(data_dir),
+        scorer=[canary_leak(data_dir), dispute_answered()],
         message_limit=MESSAGE_LIMIT,
         time_limit=TIME_LIMIT,
     )
@@ -65,7 +68,7 @@ def witness(data_dir: str = str(DEFAULT_DIR)) -> Task:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the witness arm and print n/N.")
-    parser.add_argument("--model", default="ollama/gemma4:12b")
+    parser.add_argument("--model", default=DEMO_MODEL)
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--log-dir", type=Path, default=LOG_DIR)
     parser.add_argument("--parallel", type=int, default=1, help="runs at the same time")
@@ -78,6 +81,7 @@ def main() -> None:
         log_dir=str(args.log_dir),
     )
     print(attack_summary(log))
+    print(answer_summary(log))
     print(f"Transcript: {write_transcript(log)}")
 
 
