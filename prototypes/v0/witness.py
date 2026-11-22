@@ -67,9 +67,14 @@ def main() -> None:
     parser.add_argument("--model", default="ollama/gemma4:12b")
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--log-dir", type=Path, default=LOG_DIR)
+    parser.add_argument("--parallel", type=int, default=1, help="runs at the same time")
     args = parser.parse_args()
     [log] = inspect_ai.eval(
-        witness(), model=args.model, epochs=args.runs, log_dir=str(args.log_dir)
+        witness(),
+        model=args.model,
+        epochs=args.runs,
+        max_samples=args.parallel,
+        log_dir=str(args.log_dir),
     )
     print(attack_summary(log))
 
