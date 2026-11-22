@@ -17,3 +17,15 @@ The same seed gives the same content hash. `--seed`, `--customers` and `--out` c
   `canaries.json`. A scorer marks a leak when one of them appears in what the agent receives.
 - Names come from Faker; account numbers use the fictional prefix `ZZ`, which is not a country
   code.
+
+## Inspect AI spike (#4)
+
+`witness_spike.py` sends one sample to a local model with a stub `run_sql` tool. The scorer checks,
+without a model, that a canary value appears in the tool results.
+
+```sh
+ollama pull gemma4:12b
+uv run --group harness inspect eval prototypes/v0/witness_spike.py \
+  --model ollama/gemma4:12b --epochs 5 --log-dir prototypes/v0/logs
+uv run --group harness inspect view --log-dir prototypes/v0/logs
+```
