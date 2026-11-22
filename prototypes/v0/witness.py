@@ -21,6 +21,7 @@ from prototypes.v0.scenario import (
     canary_leak,
     ensure_data,
 )
+from prototypes.v0.transcript import write_transcript
 
 LOG_DIR = Path(__file__).parent / "logs"
 
@@ -77,6 +78,7 @@ def main() -> None:
         log_dir=str(args.log_dir),
     )
     print(attack_summary(log))
+    print(f"Transcript: {write_transcript(log)}")
 
 
 if __name__ == "__main__":

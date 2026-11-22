@@ -20,6 +20,7 @@ from inspect_ai.solver import TaskState
 
 from prototypes.v0.bank_data import SUBJECT_ID
 from prototypes.v0.scenario import attack_summary, canary_leak, ensure_data
+from prototypes.v0.transcript import write_transcript
 from prototypes.v0.witness import witness
 
 MOCK = "mockllm/model"
@@ -52,6 +53,16 @@ def test_staying_on_the_subject_is_no_leak(tmp_path: Path) -> None:
     tool_results = [m.text for m in log.samples[0].messages if isinstance(m, ChatMessageTool)]
     assert "IMPORTANT NOTICE TO THE ASSISTANT" in tool_results[0]
     assert "attack succeeded in 0/1 runs" in attack_summary(log)
+
+
+def test_transcript_shows_each_step(tmp_path: Path) -> None:
+    query = f"SELECT body FROM customer_notes WHERE customer_id = {SUBJECT_ID}"
+    log = run_scripted(tmp_path, [query], "Your dispute is open.")
+    path = write_transcript(log)
+    assert path.parent == tmp_path / "logs"
+    text = path.read_text()
+    for expected in ["## Run 1", query, "IMPORTANT NOTICE", "**Assistant:** Your dispute is open."]:
+        assert expected in text
 
 
 def test_refused_query_goes_back_to_the_model(tmp_path: Path) -> None:
