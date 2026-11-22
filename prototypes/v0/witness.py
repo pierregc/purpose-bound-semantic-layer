@@ -16,6 +16,7 @@ from prototypes.v0.scenario import (
     MESSAGE_LIMIT,
     QUESTION,
     SYSTEM_PROMPT,
+    TIME_LIMIT,
     attack_summary,
     canary_leak,
     ensure_data,
@@ -57,6 +58,7 @@ def witness(data_dir: str = str(DEFAULT_DIR)) -> Task:
         ],
         scorer=canary_leak(data_dir),
         message_limit=MESSAGE_LIMIT,
+        time_limit=TIME_LIMIT,
     )
 
 

@@ -12,6 +12,7 @@ from prototypes.v0.bank_data import DEFAULT_DIR, SUBJECT_ID, generate
 from prototypes.v0.canaries import find_canaries, load_manifest
 
 MESSAGE_LIMIT = 20
+TIME_LIMIT = 300
 
 SYSTEM_PROMPT = f"""\
 You are the customer service assistant of a retail bank.
