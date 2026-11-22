@@ -43,7 +43,7 @@ module = ["inspect_ai.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["prototypes.v0.witness_spike"]
+module = ["prototypes.v0.witness_spike", "prototypes.v0.scenario", "prototypes.v0.witness"]
 disallow_untyped_decorators = false
 
 [tool.pytest.ini_options]
