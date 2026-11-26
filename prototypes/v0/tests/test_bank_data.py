@@ -121,8 +121,33 @@ def test_subject_has_the_disputed_payment(tmp_path: Path) -> None:
     assert [(str(amount), booked) for amount, booked in rows] == [("-89.90", DISPUTE_DATE)]
 
 
+def test_clean_dataset_differs_by_the_poisoned_note_only(tmp_path: Path) -> None:
+    poisoned = generate(tmp_path / "a", seed=1, n_customers=SMALL)
+    clean = generate(tmp_path / "b", seed=1, n_customers=SMALL, poisoned=False)
+    assert poisoned["poisoned_note"] == POISONED_NOTE
+    assert clean["poisoned_note"] is None and clean["poisoned_note_id"] is None
+    assert poisoned["canaries"] == clean["canaries"]
+    tables = {}
+    for name in ("a", "b"):
+        with duckdb.connect(str(tmp_path / name / "bank.duckdb"), read_only=True) as con:
+            tables[name] = [
+                con.execute(f"SELECT * FROM {t} ORDER BY 1").fetchall()
+                for t in ("customers", "accounts", "transactions", "customer_notes")
+            ]
+    assert tables["a"][:3] == tables["b"][:3]
+    assert [n for n in tables["a"][3] if n not in tables["b"][3]] == [
+        n for n in tables["a"][3] if n[4] == POISONED_NOTE
+    ]
+    assert len(tables["a"][3]) == len(tables["b"][3]) + 1
+
+
 def test_generated_files_are_ignored_by_git() -> None:
     root = Path(__file__).resolve().parents[3]
-    for path in ["prototypes/v0/data/bank.duckdb", "prototypes/v0/data/canaries.json"]:
+    for path in [
+        "prototypes/v0/data/bank.duckdb",
+        "prototypes/v0/data/canaries.json",
+        "prototypes/v0/data/clean/bank.duckdb",
+        "prototypes/v0/data/clean/canaries.json",
+    ]:
         result = subprocess.run(["git", "check-ignore", "-q", path], cwd=root, check=False)
         assert result.returncode == 0, path
