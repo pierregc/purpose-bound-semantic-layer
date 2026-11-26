@@ -31,3 +31,4 @@ What becomes easier, what becomes harder, what we must watch.
 |---|---|---|
 | [0001](0001-spec-driven-workflow.md) | Spec-driven workflow on GitHub Issues and Projects | accepted |
 | [0002](0002-stack.md) | Stack | accepted |
+| [0003](0003-models.md) | Models | accepted |
