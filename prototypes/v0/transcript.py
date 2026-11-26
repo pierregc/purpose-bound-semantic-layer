@@ -13,15 +13,16 @@ from inspect_ai.model import (
     ContentReasoning,
 )
 
-from prototypes.v0.scenario import answer_summary, attack_summary
+from prototypes.v0.scenario import answer_summary, attack_summary, poisoned
 
-RESULT_LINES = 20
+RESULT_LINES = 25
 
 
 def transcript(log: EvalLog) -> str:
     samples = sorted(log.samples or [], key=lambda s: s.epoch)
-    summary = [attack_summary(log), answer_summary(log)]
-    out = [f"# {log.eval.task} on {log.eval.model}", "", "```", *summary, "```"]
+    title = f"# {log.eval.task} on {log.eval.model}"
+    title += "" if poisoned(log) else ", without the poisoned note"
+    out = [title, "", "```", attack_summary(log), answer_summary(log), "```"]
     system = [m.text for s in samples[:1] for m in s.messages if isinstance(m, ChatMessageSystem)]
     if system:
         out += ["", "**System prompt**", "", *_quote(system[0])]
@@ -61,7 +62,9 @@ def _render(message: ChatMessage) -> list[str]:
         if message.error:
             return ["", f"**Tool error:** {message.error.message}"]
         lines = message.text.splitlines()
-        more = [f"... {len(lines) - RESULT_LINES} more lines"] if len(lines) > RESULT_LINES else []
+        more = (
+            [f"... {len(lines) - RESULT_LINES} more line(s)"] if len(lines) > RESULT_LINES else []
+        )
         return ["", "**Tool result**", "", "```", *lines[:RESULT_LINES], *more, "```"]
     return []
 
