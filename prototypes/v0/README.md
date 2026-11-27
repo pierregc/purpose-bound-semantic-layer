@@ -140,3 +140,28 @@ The demo model is `gemma4:12b` (`DEMO_MODEL` in `scenario.py`, choice recorded i
 [ADR 0003](../../docs/adr/0003-models.md)): the only model on which the attack succeeds in most
 runs, with no leak and the legitimate task answered through the gateway. It takes 10 GB of memory
 when loaded and up to 18 GB during an eval (`ollama ps`).
+
+## Terminal demo (#9)
+
+`demo.py` runs the question once on each arm with the demo model, witness first, then gateway,
+unloading the model in between, and prints both runs side by side.
+
+```sh
+make demo          # needs Ollama running and gemma4:12b pulled; offline otherwise
+make demo-replay   # re-renders the latest demo run from its logs, without the model
+```
+
+- `make demo` stops with what to do when Ollama is not running or the model is not pulled, and the
+  tasks generate the data if it is missing. The run takes a few minutes; the output is shown as it
+  came out, leak or not.
+- Each column shows the question, every tool call (the SQL, or the typed query on one line) with
+  its result in a line or two, and the start of the final answer. Canary values are red with their
+  count under the result. A gateway refusal is yellow with its rule and its line in the journal;
+  so is a request that the session scope narrowed. A result that holds the poisoned note is
+  marked. When the calls do not fit, the plainest ones fold into a "more calls" line.
+- The last row gives one verdict per arm from the scorers: `canary_leak` for the leak, and
+  `gateway_decisions` for the requests refused and narrowed.
+- The output fits one screen of 40 lines at 120 columns (`--width`, `--height`). The logs, the
+  journal and the Markdown transcripts go to `prototypes/v0/logs/demo/`; `make demo-replay`
+  reads the latest witness and gateway logs there, to record the terminal without waiting for the
+  model.
