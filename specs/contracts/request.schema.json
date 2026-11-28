@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pbsl:contracts:request:1",
+  "title": "Request",
+  "description": "What an agent sends to the gateway: names from the semantic model, never SQL. See request.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "measures": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/name" },
+      "maxItems": 8,
+      "uniqueItems": true,
+      "default": []
+    },
+    "dimensions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/name" },
+      "maxItems": 4,
+      "uniqueItems": true,
+      "default": []
+    },
+    "filters": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/filter" },
+      "maxItems": 8,
+      "default": []
+    },
+    "order_by": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/order" },
+      "maxItems": 3,
+      "default": []
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000,
+      "default": 100
+    }
+  },
+  "anyOf": [
+    { "required": ["measures"], "properties": { "measures": { "minItems": 1 } } },
+    { "required": ["dimensions"], "properties": { "dimensions": { "minItems": 1 } } }
+  ],
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,62}$"
+    },
+    "scalar": {
+      "type": ["string", "number"],
+      "maxLength": 200
+    },
+    "filter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dimension", "op", "value"],
+      "properties": {
+        "dimension": { "$ref": "#/$defs/name" },
+        "op": { "enum": ["eq", "ne", "lt", "lte", "gt", "gte", "in", "not_in", "between"] },
+        "value": true
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "op": { "enum": ["eq", "ne", "lt", "lte", "gt", "gte"] } } },
+          "then": { "properties": { "value": { "$ref": "#/$defs/scalar" } } }
+        },
+        {
+          "if": { "properties": { "op": { "enum": ["in", "not_in"] } } },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/scalar" },
+                "minItems": 1,
+                "maxItems": 20,
+                "uniqueItems": true
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "op": { "const": "between" } } },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/scalar" },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          }
+        }
+      ]
+    },
+    "order": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field"],
+      "properties": {
+        "field": { "$ref": "#/$defs/name" },
+        "direction": { "enum": ["asc", "desc"], "default": "asc" }
+      }
+    }
+  }
+}
