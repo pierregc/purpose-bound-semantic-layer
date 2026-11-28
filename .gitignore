@@ -22,3 +22,4 @@ __pycache__/
 *.duckdb.wal
 logs/
 prototypes/v0/data/
+evals/data/
