@@ -5,9 +5,9 @@
 - Decision: [ADR 0002](../../docs/adr/0002-stack.md) (append-only JSON Lines, SHA-256 hash chain,
   standard library only)
 
-No journal entry, no answer. Every call the gateway handles, answered or refused, leaves exactly one
-record in the journal before anything goes back to the agent. The journal says who asked what, under
-which purpose, what the gateway did about it, and lets anyone check afterwards that no record was
+No journal entry, no answer. Every call the gateway handles, on either tool (the catalog and the
+query), answered or refused, leaves exactly one record in the journal before anything goes back to
+the agent. The journal says who asked what, under which purpose, what the gateway did about it, and lets anyone check afterwards that no record was
 changed, inserted or removed in the middle.
 
 ## File
@@ -28,6 +28,7 @@ Every record has the same keys, for an answer and for a refusal. A key that does
 | `seq` | integer | position in the file, `1` for the first record, then `+1` | same |
 | `time` | string | UTC time the record was built, RFC 3339 with milliseconds and `Z`, e.g. `2026-11-28T09:15:02.481Z` | same |
 | `session` | object | `id` (UUID, drawn when the session opens), `purpose`, `scope`; fixed for the whole session | same |
+| `tool` | string | `"query"` or `"catalog"` | same |
 | `request` | any JSON | the request exactly as the agent sent it, before validation | same, even when it is not a valid request |
 | `decision` | string | `"answered"` | `"refused"` |
 | `policies` | array of strings | identifiers of the policies applied to the request, in the order they ran | the policies that ran before the refusal, possibly empty |
@@ -39,6 +40,9 @@ Every record has the same keys, for an answer and for a refusal. A key that does
 | `refusal` | object or null | `null` | the refusal object exactly as returned to the agent ([refusal contract](refusal.md)) |
 | `prev` | string | `hash` of the previous record; 64 zeros for the first record | same |
 | `hash` | string | hash of this record, see [Chain](#chain) | same |
+
+A catalog call is an answer with `tool` = `"catalog"`: `request` holds its arguments, `answer_sha256`
+the hash of the catalog returned, and `sql`, `params`, `columns` and `row_count` are `null`.
 
 The rows of an answer are never written to the journal. The journal must not become a second copy
 of the data; `row_count` and `answer_sha256` record what was returned, and a kept copy of an answer
@@ -57,7 +61,7 @@ The first record of the [example](#valid-chain), indented for reading:
   "answer_sha256": "f5c5652cee720fa42d90ac7b9d57ad5ed6e61abd2c8bd00a12b1329e65a4156a",
   "columns": ["account_count"],
   "decision": "answered",
-  "hash": "ea734adfc74ac0005c9031be60907896009d6c9febaee71f44983d51065c646f",
+  "hash": "d415194744882d9dea65fddd0974d0c36a8d76dc6bc5f4227f6f43e634da384b",
   "params": [1042],
   "policies": ["customer_service.scope"],
   "prev": "0000000000000000000000000000000000000000000000000000000000000000",
@@ -72,13 +76,14 @@ The first record of the [example](#valid-chain), indented for reading:
   },
   "sql": "SELECT count(*) AS account_count FROM accounts WHERE customer_id = ?",
   "time": "2026-11-28T09:15:02.481Z",
+  "tool": "query",
   "v": 1
 }
 ```
 
-The request, the policy identifier and the refusal object in the examples are illustrations; their
-exact shape belongs to the request, policy and refusal contracts. This contract only requires that
-they are logged exactly as the gateway saw or returned them.
+The requests and refusals in the examples follow the request and refusal contracts; the semantic
+model and the policy identifier are illustrations until #30. This contract only requires that they
+are logged exactly as the gateway saw or returned them.
 
 ## Chain
 
@@ -141,22 +146,22 @@ The answers returned to the agent, whose hashes are `answer_sha256`:
 `journal.jsonl`:
 
 ```jsonl
-{"answer_sha256":"f5c5652cee720fa42d90ac7b9d57ad5ed6e61abd2c8bd00a12b1329e65a4156a","columns":["account_count"],"decision":"answered","hash":"ea734adfc74ac0005c9031be60907896009d6c9febaee71f44983d51065c646f","params":[1042],"policies":["customer_service.scope"],"prev":"0000000000000000000000000000000000000000000000000000000000000000","refusal":null,"request":{"dimensions":[],"filters":[],"measures":["account_count"]},"row_count":1,"seq":1,"session":{"id":"6f1c2a9e-4b7d-4e2a-9c31-0d5e8b7a4f12","purpose":"customer_service","scope":{"customer_id":1042}},"sql":"SELECT count(*) AS account_count FROM accounts WHERE customer_id = ?","time":"2026-11-28T09:15:02.481Z","v":1}
-{"answer_sha256":null,"columns":null,"decision":"refused","hash":"47766c9f4e0d00c1778e84fa60b923f825c5ec2f7a8bab34c432d904c8192ddc","params":null,"policies":[],"prev":"ea734adfc74ac0005c9031be60907896009d6c9febaee71f44983d51065c646f","refusal":{"message":"note_text is not available for the purpose customer_service","rule":"out_of_purpose"},"request":{"dimensions":["note_text"],"filters":[],"measures":["note_count"]},"row_count":null,"seq":2,"session":{"id":"6f1c2a9e-4b7d-4e2a-9c31-0d5e8b7a4f12","purpose":"customer_service","scope":{"customer_id":1042}},"sql":null,"time":"2026-11-28T09:15:09.007Z","v":1}
-{"answer_sha256":"219ba3d1f57ad6aa763b099bbacf07f021bd9ab95c36d1cc45554aff475d29ef","columns":["account_number","total_balance"],"decision":"answered","hash":"7f4d2649682129e81dee31af1ec2baee9048ef6e1456b7d06d4515d3c4d6c9a2","params":[1042],"policies":["customer_service.scope"],"prev":"47766c9f4e0d00c1778e84fa60b923f825c5ec2f7a8bab34c432d904c8192ddc","refusal":null,"request":{"dimensions":["account_number"],"filters":[],"measures":["total_balance"]},"row_count":2,"seq":3,"session":{"id":"6f1c2a9e-4b7d-4e2a-9c31-0d5e8b7a4f12","purpose":"customer_service","scope":{"customer_id":1042}},"sql":"SELECT account_number, sum(balance) AS total_balance FROM accounts WHERE customer_id = ? GROUP BY account_number","time":"2026-11-28T09:15:21.350Z","v":1}
+{"answer_sha256":"f5c5652cee720fa42d90ac7b9d57ad5ed6e61abd2c8bd00a12b1329e65a4156a","columns":["account_count"],"decision":"answered","hash":"d415194744882d9dea65fddd0974d0c36a8d76dc6bc5f4227f6f43e634da384b","params":[1042],"policies":["customer_service.scope"],"prev":"0000000000000000000000000000000000000000000000000000000000000000","refusal":null,"request":{"dimensions":[],"filters":[],"measures":["account_count"]},"row_count":1,"seq":1,"session":{"id":"6f1c2a9e-4b7d-4e2a-9c31-0d5e8b7a4f12","purpose":"customer_service","scope":{"customer_id":1042}},"sql":"SELECT count(*) AS account_count FROM accounts WHERE customer_id = ?","time":"2026-11-28T09:15:02.481Z","tool":"query","v":1}
+{"answer_sha256":null,"columns":null,"decision":"refused","hash":"34deaac4d32d3ed210323324bbde7daf63eb0d02bf315af30da7105187eaf239","params":null,"policies":[],"prev":"d415194744882d9dea65fddd0974d0c36a8d76dc6bc5f4227f6f43e634da384b","refusal":{"refused":{"allowed":{"dimensions":["account_number","account_type"],"measures":["account_count","note_count","total_balance"]},"at":"dimensions[0]","message":"dimensions[0] names an object this purpose does not grant for this use.","rule":"out_of_purpose"}},"request":{"dimensions":["note_text"],"filters":[],"measures":["note_count"]},"row_count":null,"seq":2,"session":{"id":"6f1c2a9e-4b7d-4e2a-9c31-0d5e8b7a4f12","purpose":"customer_service","scope":{"customer_id":1042}},"sql":null,"time":"2026-11-28T09:15:09.007Z","tool":"query","v":1}
+{"answer_sha256":"219ba3d1f57ad6aa763b099bbacf07f021bd9ab95c36d1cc45554aff475d29ef","columns":["account_number","total_balance"],"decision":"answered","hash":"70d5da6df4546c9493bf09f810eb01a049ce67bc6f3624ebfe3667017c0ea2d0","params":[1042],"policies":["customer_service.scope"],"prev":"34deaac4d32d3ed210323324bbde7daf63eb0d02bf315af30da7105187eaf239","refusal":null,"request":{"dimensions":["account_number"],"filters":[],"measures":["total_balance"]},"row_count":2,"seq":3,"session":{"id":"6f1c2a9e-4b7d-4e2a-9c31-0d5e8b7a4f12","purpose":"customer_service","scope":{"customer_id":1042}},"sql":"SELECT account_number, sum(balance) AS total_balance FROM accounts WHERE customer_id = ? GROUP BY account_number","time":"2026-11-28T09:15:21.350Z","tool":"query","v":1}
 ```
 
 ```console
 $ pbsl journal verify journal.jsonl
-OK 3 records, last hash 7f4d2649682129e81dee31af1ec2baee9048ef6e1456b7d06d4515d3c4d6c9a2
+OK 3 records, last hash 70d5da6df4546c9493bf09f810eb01a049ce67bc6f3624ebfe3667017c0ea2d0
 ```
 
 ### Tampered chain, hash left as is
 
 Someone edits record 1 to hide which customer was read: `"customer_id":1042` becomes
 `"customer_id":2077` in its `session`. Nothing else changes. The SHA-256 of record 1 without `hash`
-is now `4ab6b8e9093b8f34acf39d913f3240b5a4de2edf3242859d4857639616f7257c`, not the stored
-`ea734adf...`.
+is now `45d34e39f92d12f847222bc1f03b58791cb0f7e499ba28ec6e75b5e9bf47d4d9`, not the stored
+`d4151947...`.
 
 ```console
 $ pbsl journal verify journal.jsonl
@@ -165,8 +170,8 @@ BROKEN at record 1: hash
 
 ### Tampered chain, hash recomputed
 
-Same edit, and the `hash` of record 1 is replaced by `4ab6b8e9...257c`. Record 1 now checks, but the
-`prev` of record 2 still holds `ea734adf...`.
+Same edit, and the `hash` of record 1 is replaced by `45d34e39...d4d9`. Record 1 now checks, but the
+`prev` of record 2 still holds `d4151947...`.
 
 ```console
 $ pbsl journal verify journal.jsonl
