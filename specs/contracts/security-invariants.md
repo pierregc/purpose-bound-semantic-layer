@@ -234,12 +234,12 @@ checks that there are at least k.
 ### I9 · Refusals and the catalog hold no data
 
 A refusal holds no value read from the database: no row, no cell, no count, no database error
-message. It names its rule (#24) and may repeat names from the semantic model and what the agent
-sent. The catalog describes the semantic model as the purpose allows it and holds no value from the
+message. It names its rule (#24) and may hold names from the semantic model, never a string the
+agent sent. The catalog describes the semantic model as the purpose allows it and holds no value from the
 data either.
 
-Properties for #40: every refusal validates against the format of #24 and holds no canary that the
-request did not carry; the catalog of a purpose is the same on the seeded database and on the
+Properties for #40: every refusal validates against the format of #24 and holds no canary, even one
+the request carried; the catalog of a purpose is the same on the seeded database and on the
 copies of I6.
 
 - **I9.1** Given a purpose with a minimum group size, when a request is refused because a group is
