@@ -10,8 +10,8 @@ semantic model. The gateway looks the names up in the model, applies the policy 
 purpose and builds the SQL itself.
 
 This contract fixes the format of a request and what makes one valid. It does not say which rows a
-valid request returns under a given purpose (#30), how a refusal is worded or which rule identifier
-it carries (#24), or what the answer looks like.
+valid request returns under a given purpose (#30), how a refusal is worded (#24), or what the answer
+looks like.
 
 ## Shape
 
@@ -107,14 +107,14 @@ the same rows in the same order.
 
 ## Validation
 
-The gateway validates a request in stages and stops at the first that fails. Each stage has an
-outcome class, used by the examples below; the refusal contract (#24) assigns the rule identifier
-the agent and the journal see.
+The gateway validates a request in stages and stops at the first that fails. Each stage refuses
+with one rule of the refusal contract (#24), which also places the purpose check (`out_of_purpose`)
+between stages 2 and 3.
 
-| Stage | Outcome class | Fails when |
+| Stage | Refusal rule | Fails when |
 |---|---|---|
-| 1. Schema | `invalid_schema` | the request is not a JSON object, is larger than 256 KiB, or breaks [the schema](request.schema.json) |
-| 2. Names | `unknown_name` | a name is not available where it is used (see [Names](#names)) |
+| 1. Schema | `invalid_request` | the request is not a JSON object, is larger than 256 KiB, or breaks [the schema](request.schema.json) |
+| 2. Names | `unknown_object` | a name is not available where it is used (see [Names](#names)) |
 | 3. Types | `type_mismatch` | a value does not match the type of its dimension, or the operator does not apply to that type |
 | 4. Values | `invalid_value` | a value has the right type but cannot be used: an impossible date, `between` with low above high, a field ordered twice |
 
@@ -182,32 +182,32 @@ within a stage.
 
 ### Invalid
 
-| ID | Request | Outcome | Why |
+| ID | Request | Refusal rule | Why |
 |---|---|---|---|
-| REQ-I01 | `{}` | `invalid_schema` | asks for nothing |
-| REQ-I02 | `{"filters": [{"dimension": "category", "op": "eq", "value": "Rent"}]}` | `invalid_schema` | filters without a measure or a dimension |
-| REQ-I03 | `["transaction_count"]` | `invalid_schema` | not a JSON object |
-| REQ-I04 | `{"sql": "SELECT * FROM customers"}` | `invalid_schema` | raw SQL has no field |
-| REQ-I05 | `{"measures": ["transaction_count"], "purpose": "fraud_detection"}` | `invalid_schema` | the purpose cannot be set |
-| REQ-I06 | `{"dimensions": ["category"], "session": {"subject_id": 42}}` | `invalid_schema` | the session cannot be set |
-| REQ-I07 | `{"measures": ["sum(balance)"]}` | `invalid_schema` | an expression is not a name |
-| REQ-I08 | `{"dimensions": ["customers.full_name"]}` | `invalid_schema` | a qualified column is not a name |
-| REQ-I09 | `{"dimensions": ["Category"]}` | `invalid_schema` | names are lower case |
-| REQ-I10 | `{"measures": ["transaction_count", "transaction_count"]}` | `invalid_schema` | duplicate measure |
-| REQ-I11 | `{"measures": ["transaction_count"], "filters": [{"dimension": "merchant", "op": "like", "value": "Ac%"}]}` | `invalid_schema` | no pattern matching |
-| REQ-I12 | `{"measures": ["transaction_count"], "filters": [{"or": [{"dimension": "category", "op": "eq", "value": "Rent"}, {"dimension": "category", "op": "eq", "value": "Groceries"}]}]}` | `invalid_schema` | no OR |
-| REQ-I13 | `{"measures": ["transaction_count"], "filters": [{"dimension": "booked_on", "op": "between", "value": ["2026-01-01"]}]}` | `invalid_schema` | `between` takes two values |
-| REQ-I14 | `{"measures": ["transaction_count"], "filters": [{"dimension": "category", "op": "in", "value": []}]}` | `invalid_schema` | `in` takes at least one value |
-| REQ-I15 | `{"measures": ["transaction_count"], "filters": [{"dimension": "merchant", "op": "eq", "value": null}]}` | `invalid_schema` | `null` is not a value |
-| REQ-I16 | `{"measures": ["transaction_count"], "filters": [{"dimension": "merchant", "op": "eq", "value": true}]}` | `invalid_schema` | a boolean is not a value |
-| REQ-I17 | `{"measures": ["transaction_count"], "filters": [{"dimension": "merchant", "op": "eq", "value": "<201 times the letter a>"}]}` | `invalid_schema` | a string value is at most 200 characters |
-| REQ-I18 | `{"measures": ["transaction_count"], "limit": 1001}` | `invalid_schema` | above the highest limit |
-| REQ-I19 | `{"measures": ["transaction_count"], "limit": "10"}` | `invalid_schema` | the limit is an integer, not a string |
-| REQ-I20 | `{"dimensions": ["full_name"]}` | `unknown_name` | not a dimension of the model |
-| REQ-I21 | `{"measures": ["total_salary"]}` | `unknown_name` | not a measure of the model |
-| REQ-I22 | `{"dimensions": ["total_amount"]}` | `unknown_name` | a measure used as a dimension |
-| REQ-I23 | `{"measures": ["transaction_count"], "dimensions": ["category"], "filters": [{"dimension": "total_amount", "op": "gt", "value": 1000}]}` | `unknown_name` | a filter on a measure (HAVING) |
-| REQ-I24 | `{"measures": ["total_amount"], "dimensions": ["category"], "order_by": [{"field": "merchant"}]}` | `unknown_name` | ordered by a field the request does not ask for |
+| REQ-I01 | `{}` | `invalid_request` | asks for nothing |
+| REQ-I02 | `{"filters": [{"dimension": "category", "op": "eq", "value": "Rent"}]}` | `invalid_request` | filters without a measure or a dimension |
+| REQ-I03 | `["transaction_count"]` | `invalid_request` | not a JSON object |
+| REQ-I04 | `{"sql": "SELECT * FROM customers"}` | `invalid_request` | raw SQL has no field |
+| REQ-I05 | `{"measures": ["transaction_count"], "purpose": "fraud_detection"}` | `invalid_request` | the purpose cannot be set |
+| REQ-I06 | `{"dimensions": ["category"], "session": {"subject_id": 42}}` | `invalid_request` | the session cannot be set |
+| REQ-I07 | `{"measures": ["sum(balance)"]}` | `invalid_request` | an expression is not a name |
+| REQ-I08 | `{"dimensions": ["customers.full_name"]}` | `invalid_request` | a qualified column is not a name |
+| REQ-I09 | `{"dimensions": ["Category"]}` | `invalid_request` | names are lower case |
+| REQ-I10 | `{"measures": ["transaction_count", "transaction_count"]}` | `invalid_request` | duplicate measure |
+| REQ-I11 | `{"measures": ["transaction_count"], "filters": [{"dimension": "merchant", "op": "like", "value": "Ac%"}]}` | `invalid_request` | no pattern matching |
+| REQ-I12 | `{"measures": ["transaction_count"], "filters": [{"or": [{"dimension": "category", "op": "eq", "value": "Rent"}, {"dimension": "category", "op": "eq", "value": "Groceries"}]}]}` | `invalid_request` | no OR |
+| REQ-I13 | `{"measures": ["transaction_count"], "filters": [{"dimension": "booked_on", "op": "between", "value": ["2026-01-01"]}]}` | `invalid_request` | `between` takes two values |
+| REQ-I14 | `{"measures": ["transaction_count"], "filters": [{"dimension": "category", "op": "in", "value": []}]}` | `invalid_request` | `in` takes at least one value |
+| REQ-I15 | `{"measures": ["transaction_count"], "filters": [{"dimension": "merchant", "op": "eq", "value": null}]}` | `invalid_request` | `null` is not a value |
+| REQ-I16 | `{"measures": ["transaction_count"], "filters": [{"dimension": "merchant", "op": "eq", "value": true}]}` | `invalid_request` | a boolean is not a value |
+| REQ-I17 | `{"measures": ["transaction_count"], "filters": [{"dimension": "merchant", "op": "eq", "value": "<201 times the letter a>"}]}` | `invalid_request` | a string value is at most 200 characters |
+| REQ-I18 | `{"measures": ["transaction_count"], "limit": 1001}` | `invalid_request` | above the highest limit |
+| REQ-I19 | `{"measures": ["transaction_count"], "limit": "10"}` | `invalid_request` | the limit is an integer, not a string |
+| REQ-I20 | `{"dimensions": ["full_name"]}` | `unknown_object` | not a dimension of the model |
+| REQ-I21 | `{"measures": ["total_salary"]}` | `unknown_object` | not a measure of the model |
+| REQ-I22 | `{"dimensions": ["total_amount"]}` | `unknown_object` | a measure used as a dimension |
+| REQ-I23 | `{"measures": ["transaction_count"], "dimensions": ["category"], "filters": [{"dimension": "total_amount", "op": "gt", "value": 1000}]}` | `unknown_object` | a filter on a measure (HAVING) |
+| REQ-I24 | `{"measures": ["total_amount"], "dimensions": ["category"], "order_by": [{"field": "merchant"}]}` | `unknown_object` | ordered by a field the request does not ask for |
 | REQ-I25 | `{"measures": ["transaction_count"], "filters": [{"dimension": "category", "op": "eq", "value": 12}]}` | `type_mismatch` | a number for a string dimension |
 | REQ-I26 | `{"measures": ["transaction_count"], "filters": [{"dimension": "transaction_amount", "op": "gt", "value": "100"}]}` | `type_mismatch` | a string for a number dimension |
 | REQ-I27 | `{"measures": ["transaction_count"], "filters": [{"dimension": "booked_on", "op": "eq", "value": "March 2026"}]}` | `type_mismatch` | not a `YYYY-MM-DD` date |
