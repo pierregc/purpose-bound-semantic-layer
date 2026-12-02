@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "refusal.schema.json",
+  "title": "Refusal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["refused"],
+  "properties": {
+    "refused": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule", "at", "message", "allowed"],
+      "properties": {
+        "rule": {
+          "enum": [
+            "invalid_request",
+            "unknown_object",
+            "out_of_purpose",
+            "type_mismatch",
+            "invalid_value",
+            "incompatible_objects",
+            "verification_failed",
+            "execution_failed",
+            "group_too_small",
+            "journal_unavailable"
+          ]
+        },
+        "at": {
+          "type": ["string", "null"],
+          "pattern": "^$|^[a-z_]+(\\[[0-9]+\\])?(\\.[a-z_]+(\\[[0-9]+\\])?)*$"
+        },
+        "message": { "type": "string", "minLength": 1 },
+        "allowed": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "measures": { "type": "array", "items": { "type": "string" } },
+            "dimensions": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    }
+  }
+}
