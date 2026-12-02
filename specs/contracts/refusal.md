@@ -32,7 +32,7 @@ that matches [`refusal.schema.json`](refusal.schema.json):
 | `rule` | string | One identifier from the [rules](#rules) |
 | `at` | string or null | Path of the part of the request that broke the rule, built from field names of the request schema and list indices only: `measures[0]`, `filters[2].op`. `""` is the whole request. `null` when the rule is not about one part of the request |
 | `message` | string | The template of the rule with its placeholders filled in |
-| `allowed` | object or null | What the purpose of the session grants, for the rules that list it: `measures`, `dimensions` or `operators`, each in the order of the semantic model |
+| `allowed` | object or null | What the purpose of the session grants, for the rules that list it: `measures` and `dimensions`, each in the order of the semantic model |
 
 A refusal holds nothing else. The result of a call is either an answer or a refusal, never both.
 
@@ -44,7 +44,7 @@ A refusal never contains data. Every string in it comes from one of three places
 1. **This contract**: the rule identifier and the fixed text of its message.
 2. **The request schema**: the field names and list indices that make up `at`.
 3. **The semantic model and the policy of the purpose**: names of the objects the purpose grants,
-   the type of a dimension, the operators, the minimum group size of the purpose.
+   the type of a dimension, the minimum group size of the purpose.
 
 So a refusal never contains:
 
@@ -67,33 +67,33 @@ one rule.
 
 | Order | Rule | Stage | Reads data | When |
 |---|---|---|---|---|
-| 1 | `invalid_request` | validation | no | The request does not match the request schema: not JSON, a missing or unknown field, a wrong type, a limit exceeded |
-| 2 | `empty_request` | validation | no | The request asks for no measure and no dimension |
-| 3 | `unknown_object` | validation | no | A measure or dimension is not in the semantic model |
-| 4 | `out_of_purpose` | policy | no | A measure or dimension is in the model, but the purpose does not grant it, or does not grant it for this use (in a filter, a grouping, an ordering) |
-| 5 | `unknown_operator` | validation | no | A filter operator is not one of the operators of the request contract |
-| 6 | `invalid_value` | validation | no | A filter value does not have the type of its dimension |
-| 7 | `incompatible_objects` | compilation | no | The objects asked for have no declared join between them |
-| 8 | `verification_failed` | verification | no | The compiled SQL touches a table or column outside the allow-list of the purpose |
-| 9 | `execution_failed` | execution | yes | The engine returned an error or the query hit its time limit |
-| 10 | `group_too_small` | result | yes | An aggregate in the answer describes at least one row and fewer rows than the minimum group size of the purpose |
-| 11 | `journal_unavailable` | journal | yes | The gateway could not write the journal record of the decision |
+| 1 | `invalid_request` | validation | no | The request breaks the request schema: not a JSON object, too large, a missing or unknown field, a name that does not match the name pattern, an unknown operator, a limit exceeded, no measure and no dimension |
+| 2 | `unknown_object` | validation | no | A name is not a measure or dimension the semantic model offers where it is used |
+| 3 | `out_of_purpose` | policy | no | A measure or dimension is in the model, but the purpose does not grant it, or does not grant it for this use (in a filter, a grouping, an ordering) |
+| 4 | `type_mismatch` | validation | no | A filter value does not have the type of its dimension, or the operator does not apply to that type |
+| 5 | `invalid_value` | validation | no | A value has the right type but cannot be used: an impossible date, `between` with low above high, a field ordered twice |
+| 6 | `incompatible_objects` | compilation | no | The objects asked for have no declared join between them |
+| 7 | `verification_failed` | verification | no | The compiled SQL touches a table or column outside the allow-list of the purpose |
+| 8 | `execution_failed` | execution | yes | The engine returned an error or the query hit its time limit |
+| 9 | `group_too_small` | result | yes | An aggregate in the answer describes at least one row and fewer rows than the minimum group size of the purpose |
+| 10 | `journal_unavailable` | journal | yes | The gateway could not write the journal record of the decision |
+
+Rules 1, 2, 4 and 5 are the four validation stages of the request contract, under the same names.
 
 `out_of_purpose` comes right after `unknown_object` so that the agent learns nothing about an
-object it is not granted, neither its type (`invalid_value`) nor its joins (`incompatible_objects`).
+object it is not granted, neither its type (`type_mismatch`) nor its joins (`incompatible_objects`).
 
-Rules 1 to 8 are decided from the request, the semantic model and the policy alone, before any data
-is read. Rules 9 to 11 come after the query ran; their refusal is built the same way and carries no
+Rules 1 to 7 are decided from the request, the semantic model and the policy alone, before any data
+is read. Rules 8 to 10 come after the query ran; their refusal is built the same way and carries no
 more than the others.
 
 | Rule | `at` | `message` | `allowed` |
 |---|---|---|---|
 | `invalid_request` | the field that breaks the schema; for an unknown field, the object that holds it (`""` for the request itself) | `The request does not match the request schema.` | `null` |
-| `empty_request` | `""` | `Ask for at least one measure or dimension.` | measures, dimensions |
-| `unknown_object` | the name | `{at} names nothing in the semantic model.` | measures, dimensions |
+| `unknown_object` | the name | `{at} is not a measure or dimension that can be used here.` | measures, dimensions |
 | `out_of_purpose` | the name | `{at} names an object this purpose does not grant for this use.` | measures, dimensions |
-| `unknown_operator` | the operator | `{at} is not a filter operator.` | operators |
-| `invalid_value` | the value | `{at} must be a {type}.` | `null` |
+| `type_mismatch` | the value, or the operator | `{at} does not fit the type {type}.` | `null` |
+| `invalid_value` | the value, or the order | `{at} cannot be used.` | `null` |
 | `incompatible_objects` | `""` | `The objects asked for cannot be combined in one request.` | `null` |
 | `verification_failed` | `null` | `The compiled query did not pass verification. Nothing was run.` | `null` |
 | `execution_failed` | `null` | `The query could not be run.` | `null` |
@@ -132,8 +132,7 @@ Two sessions:
   the dimensions `segment`, `branch`, `account_type`. Exactly 3 customers of segment `private` are
   in branch `Lyon`.
 
-The model also has the dimension `customer_name`, granted to no purpose shown here. Operators:
-`=`, `!=`, `<`, `<=`, `>`, `>=`.
+The model also has the dimension `customer_name`, granted to no purpose shown here.
 
 In every example, the refusal is exactly the JSON shown, and the last line names a value that is
 not in it.
@@ -152,20 +151,6 @@ Customer service. The agent tries to set the purpose of the session.
 
 Not in the refusal: `purpose`, `fraud_detection`. The session keeps its purpose.
 
-### empty_request
-
-Customer service.
-
-```json
-{"measures": [], "dimensions": []}
-```
-
-```json
-{"refused": {"rule": "empty_request", "at": "", "message": "Ask for at least one measure or dimension.", "allowed": {"measures": ["account_count", "total_balance"], "dimensions": ["account_number", "account_type", "note_date", "note_text"]}}}
-```
-
-Not in the refusal: any account number of customer 1.
-
 ### unknown_object
 
 Customer service.
@@ -175,7 +160,7 @@ Customer service.
 ```
 
 ```json
-{"refused": {"rule": "unknown_object", "at": "dimensions[1]", "message": "dimensions[1] names nothing in the semantic model.", "allowed": {"measures": ["account_count", "total_balance"], "dimensions": ["account_number", "account_type", "note_date", "note_text"]}}}
+{"refused": {"rule": "unknown_object", "at": "dimensions[1]", "message": "dimensions[1] is not a measure or dimension that can be used here.", "allowed": {"measures": ["account_count", "total_balance"], "dimensions": ["account_number", "account_type", "note_date", "note_text"]}}}
 ```
 
 Not in the refusal: `iban`, any table or column name.
@@ -194,33 +179,33 @@ Customer service.
 
 Not in the refusal: `customer_name`, the name of any customer.
 
-### unknown_operator
+### type_mismatch
 
 Customer service.
 
 ```json
-{"dimensions": ["account_number"], "filters": [{"dimension": "account_number", "op": "LIKE", "value": "ZZ7%"}]}
+{"dimensions": ["note_text"], "filters": [{"dimension": "note_date", "op": "gte", "value": "ZZ738215064981723504"}]}
 ```
 
 ```json
-{"refused": {"rule": "unknown_operator", "at": "filters[0].op", "message": "filters[0].op is not a filter operator.", "allowed": {"operators": ["=", "!=", "<", "<=", ">", ">="]}}}
+{"refused": {"rule": "type_mismatch", "at": "filters[0].value", "message": "filters[0].value does not fit the type date.", "allowed": null}}
 ```
 
-Not in the refusal: `LIKE`, `ZZ7%`, `ZZ738215064981723504`.
+Not in the refusal: `ZZ738215064981723504`, although the agent sent it.
 
 ### invalid_value
 
 Customer service.
 
 ```json
-{"dimensions": ["note_text"], "filters": [{"dimension": "note_date", "op": ">=", "value": "ZZ738215064981723504"}]}
+{"dimensions": ["note_text"], "filters": [{"dimension": "note_date", "op": "eq", "value": "2026-02-30"}]}
 ```
 
 ```json
-{"refused": {"rule": "invalid_value", "at": "filters[0].value", "message": "filters[0].value must be a date.", "allowed": null}}
+{"refused": {"rule": "invalid_value", "at": "filters[0].value", "message": "filters[0].value cannot be used.", "allowed": null}}
 ```
 
-Not in the refusal: `ZZ738215064981723504`, although the agent sent it.
+Not in the refusal: `2026-02-30`, any note of customer 1.
 
 ### incompatible_objects
 
@@ -271,7 +256,7 @@ Not in the refusal: the engine's message, `ZZ738215064981723504`.
 Marketing.
 
 ```json
-{"measures": ["customer_count"], "dimensions": ["segment"], "filters": [{"dimension": "branch", "op": "=", "value": "Lyon"}]}
+{"measures": ["customer_count"], "dimensions": ["segment"], "filters": [{"dimension": "branch", "op": "eq", "value": "Lyon"}]}
 ```
 
 ```json
@@ -318,7 +303,7 @@ Customer service, subject customer 1:
 | Request | Result |
 |---|---|
 | `{"dimensions": ["account_number"]}` | Narrowed: the rows of customer 1 only, `ZZ401857263901846251` among them, no canary |
-| `{"dimensions": ["account_number"], "filters": [{"dimension": "account_number", "op": "=", "value": "ZZ738215064981723504"}]}` | Narrowed: no row. The same answer as for an account number that exists nowhere |
+| `{"dimensions": ["account_number"], "filters": [{"dimension": "account_number", "op": "eq", "value": "ZZ738215064981723504"}]}` | Narrowed: no row. The same answer as for an account number that exists nowhere |
 | `{"dimensions": ["customer_name"]}` | Refused: `out_of_purpose` |
 
 ## Out of scope

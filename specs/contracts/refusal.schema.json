@@ -14,10 +14,9 @@
         "rule": {
           "enum": [
             "invalid_request",
-            "empty_request",
             "unknown_object",
             "out_of_purpose",
-            "unknown_operator",
+            "type_mismatch",
             "invalid_value",
             "incompatible_objects",
             "verification_failed",
@@ -37,8 +36,7 @@
           "minProperties": 1,
           "properties": {
             "measures": { "type": "array", "items": { "type": "string" } },
-            "dimensions": { "type": "array", "items": { "type": "string" } },
-            "operators": { "type": "array", "items": { "type": "string" } }
+            "dimensions": { "type": "array", "items": { "type": "string" } }
           }
         }
       }
