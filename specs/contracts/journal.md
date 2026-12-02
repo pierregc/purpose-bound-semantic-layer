@@ -7,8 +7,8 @@
 
 No journal entry, no answer. Every call the gateway handles, on either tool (the catalog and the
 query), answered or refused, leaves exactly one record in the journal before anything goes back to
-the agent. The journal says who asked what, under which purpose, what the gateway did about it, and lets anyone check afterwards that no record was
-changed, inserted or removed in the middle.
+the agent. The journal says who asked what, under which purpose, what the gateway did about it,
+and lets anyone check afterwards that no record was changed, inserted or removed in the middle.
 
 ## File
 
