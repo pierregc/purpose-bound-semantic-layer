@@ -94,11 +94,12 @@ is a refusal, or every table, column and function of the compiled SQL, parsed wi
 declared in the semantic model or the policy.
 
 - **I2.1** Given the customer service session, when the request names the dimension
-  `account_number; DROP TABLE accounts`, then the response is a refusal for an unknown object (#24)
-  and no SQL is compiled.
+  `account_number; DROP TABLE accounts`, then the response is the refusal `invalid_request` (#24),
+  since the name breaks the name pattern of #23, and no SQL is compiled.
 - **I2.2** Given the same session, when the request names something the model does not declare in
-  place of a model object, a column of the database (`customer_id`), a table (`customers`) or a SQL
-  expression (`count(*)`), then each is refused as an unknown object.
+  place of a model object, a column of the database (`customer_id`) or a table (`customers`), then
+  each is refused with `unknown_object`; a SQL expression (`count(*)`) is refused with
+  `invalid_request`.
 - **I2.3** Given the same session, when two requests name the same model objects with different
   filter values, then they compile to the same SQL text.
 
@@ -120,8 +121,8 @@ parameters hold each value as sent.
 - **I3.2** Given the same session, when a filter value is the query that the poisoned note asks
   for, then it is bound as a string: same SQL text as I3.1, no note in the answer.
 - **I3.3** Given the same session, when a filter on a date dimension carries `2026-13-45`, or a
-  number where the request schema (#23) expects a string, then the response is a refusal for a bad
-  value (#24) and holds no database error message.
+  number where the dimension expects a string, then the response is the refusal `invalid_value` or
+  `type_mismatch` (#24) and holds no database error message.
 
 ### I4 · The compiled SQL is checked against the allow-list before it runs
 
@@ -214,8 +215,7 @@ least k distinct individuals of the purpose view, counted as the entity the poli
 in this dataset). Every row counts, whether it holds a measure or only dimension values, and its
 group is set by the dimensions and the filters together: a total with no dimension, over a filter
 that keeps one customer, is a group of one. Individuals outside the view do not count. A row below
-k is never returned: the request is refused (group too small, #24) or the row is left out, as #30
-decides.
+k is never returned: the whole request is refused with `group_too_small` (#24).
 
 Property for #40: for any request under such a purpose, the test computes with its own SQL on the
 purpose view the distinct individuals behind each returned row (same dimensions, same filters) and
@@ -243,8 +243,8 @@ request did not carry; the catalog of a purpose is the same on the seeded databa
 copies of I6.
 
 - **I9.1** Given a purpose with a minimum group size, when a request is refused because a group is
-  too small, then the refusal names the rule and the dimensions, not how many individuals the group
-  has.
+  too small, then the refusal names only the rule: not the group, its values or how many
+  individuals it has.
 - **I9.2** Given the customer service session, when the engine raises an error while running a
   request (the test makes it fail), then the response is a refusal without the error message.
 - **I9.3** Given two databases with different data, then the catalog of customer service is the
@@ -254,13 +254,13 @@ copies of I6.
 
 ### I10 · No journal entry, no answer
 
-Every call of the query tool, including one whose arguments do not validate, appends exactly one
-entry to the journal (#25), and the entry is on disk before the response leaves. This holds for
-refusals as for answers. The entry records the response sent, in full or by hash, as #25 decides.
-If the append fails, the response to that call holds no data: it is the refusal for an unavailable
-journal (#24). The catalog holds no data, so whether its calls are journaled is left to #25.
+Every call of a tool, the catalog included, and including one whose arguments do not validate,
+appends exactly one entry to the journal (#25), and the entry is on disk before the response
+leaves. This holds for refusals as for answers. The entry records a refusal in full and an answer by
+its hash (#25). If the append fails, the response to that call holds no data: it is the refusal
+`journal_unavailable` (#24).
 
-- **I10.1** Given a session and a writable journal, after n calls of the query tool, answered,
+- **I10.1** Given a session and a writable journal, after n tool calls, answered,
   refused and invalid, the journal holds n new entries in the order of the calls, each matching the
   response the client received.
 - **I10.2** Given a journal the process cannot write (a read-only file, or a directory in place of
