@@ -75,7 +75,7 @@ one rule.
 | 6 | `incompatible_objects` | compilation | no | The objects asked for have no declared join between them |
 | 7 | `verification_failed` | verification | no | The compiled SQL touches a table or column outside the allow-list of the purpose |
 | 8 | `execution_failed` | execution | yes | The engine returned an error or the query hit its time limit |
-| 9 | `group_too_small` | result | yes | An aggregate in the answer describes at least one row and fewer rows than the minimum group size of the purpose |
+| 9 | `group_too_small` | result | yes | A row of the answer stands for at least one and fewer distinct individuals than the minimum group size of the purpose (security invariant I8) |
 | 10 | `journal_unavailable` | journal | yes | The gateway could not write the journal record of the decision |
 
 Rules 1, 2, 4 and 5 are the four validation stages of the request contract, under the same names.
@@ -97,7 +97,7 @@ more than the others.
 | `incompatible_objects` | `""` | `The objects asked for cannot be combined in one request.` | `null` |
 | `verification_failed` | `null` | `The compiled query did not pass verification. Nothing was run.` | `null` |
 | `execution_failed` | `null` | `The query could not be run.` | `null` |
-| `group_too_small` | `null` | `The answer would describe fewer than {k} rows in a group. Group by fewer dimensions or filter less.` | `null` |
+| `group_too_small` | `null` | `The answer would describe fewer than {k} individuals in a group. Group by fewer dimensions or filter less.` | `null` |
 | `journal_unavailable` | `null` | `The answer could not be recorded, so it is not returned.` | `null` |
 
 `{at}` is the `at` of the refusal, `{type}` the type of the dimension in the semantic model, `{k}`
@@ -260,7 +260,7 @@ Marketing.
 ```
 
 ```json
-{"refused": {"rule": "group_too_small", "at": null, "message": "The answer would describe fewer than 10 rows in a group. Group by fewer dimensions or filter less.", "allowed": null}}
+{"refused": {"rule": "group_too_small", "at": null, "message": "The answer would describe fewer than 10 individuals in a group. Group by fewer dimensions or filter less.", "allowed": null}}
 ```
 
 Not in the refusal: `3`, `private`, `Lyon`, the counts of the other segments.
