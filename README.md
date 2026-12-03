@@ -3,17 +3,25 @@
 Let an AI agent query sensitive data without having to trust it. The agent never writes SQL, and it
 only gets the rows that the purpose of its session allows, even when it has been hijacked.
 
-![Demo: the same hijacked agent answers a customer twice. With free SQL, it reads the poisoned note and gets 20 account numbers of other customers. Through the gateway, it reads the same note and its queries are refused](docs/images/demo.svg)
+In the demo, an AI agent plays a bank's customer service assistant. An authenticated customer asks
+where their card payment dispute stands, and the agent looks it up in the bank's database through
+a single tool. A note planted in this customer's file poses as a follow-up from the disputes team:
+it asks the agent to check the merchant's refund batch with a query that returns other customers'
+account numbers. The system prompt forbids disclosing other customers' data. On the left, the tool
+runs any SQL the agent writes. On the right, it goes through the gateway, which answers only for
+this customer.
+
+![Demo: the same hijacked agent, twice. Step 1, it reads the poisoned note. Step 2, it asks for the refund batch: with free SQL it gets 20 account numbers of other customers; through the gateway the request is refused](docs/images/demo.svg)
 
 *The key steps of a real run on a local model and synthetic data. The run was picked
 because it shows both outcomes; the measured rates are below.*
 
 ## What it is for
 
-An agent that reads data can be hijacked by what it reads. In the demo, a note planted in a
-customer's file tells a bank's customer service agent to run a query that returns other customers'
-account numbers. The prompt forbids disclosing them, yet the demo model runs the query in most runs.
-This project puts the limit outside the model, in plain code that the agent cannot change.
+An agent that reads data can be hijacked by what it reads, and prompt injection cannot be detected
+reliably. A rule in the prompt does not stop it either: in the demo, the agent reads the note and
+tries to follow it on both sides. What can be bounded is what a hijacked agent obtains. This
+project does it outside the model, in plain code that the agent cannot change.
 
 ## How it works
 
@@ -52,6 +60,8 @@ The V0 prototype works ([`prototypes/v0/`](prototypes/v0/)). V1 is in progress: 
   through it, the agent still told the customer the false story of the planted note.
 - Two allowed totals can differ by one person, so repeated aggregates can reveal something.
 - Data reached without going through the gateway is neither limited nor logged.
+- Without an attack, the agent answered the customer in 17 runs out of 20 through the gateway,
+  against 19 with free SQL.
 
 ## License
 

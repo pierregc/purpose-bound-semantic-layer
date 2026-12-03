@@ -1,7 +1,10 @@
 """The demo as an animated SVG for the README: the key steps of each arm, shown line by line."""
 
 import argparse
+import json
+import re
 import sys
+import textwrap
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -9,7 +12,7 @@ from typing import Any
 from inspect_ai.model import ChatMessageAssistant, ChatMessageTool
 from inspect_ai.tool import ToolCall
 
-from prototypes.v0.bank_data import POISONED_NOTE
+from prototypes.v0.bank_data import BATCH_DATE, MERCHANT, POISONED_NOTE
 from prototypes.v0.canaries import find_canaries, load_manifest
 from prototypes.v0.demo import DEMO_DIR, Run, flat, latest_logs, plural, run_from_log, typed_query
 from prototypes.v0.gateway_arm import narrowed
@@ -19,12 +22,14 @@ TITLES = {"witness": "FREE SQL", "gateway": "THROUGH THE GATEWAY"}
 WIDTH = 46  # characters per column
 CHAR, LINE, FONT, PAD = 9.0, 24, 15, 20  # character width, line height, font size, padding (px)
 START, STEP, PAUSE, HOLD = 0.8, 0.6, 1.0, 5.0  # seconds
+STEPS = {"note": "1 · reads the poisoned note", "batch": "2 · asks for the refund batch"}
 FONTS = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace"
 # Style name: text colour, bold, badge colour.
 STYLES = {
     "plain": ("#f8f8f2", False, ""),
     "dim": ("#8a8fa8", False, ""),
     "bold": ("#f8f8f2", True, ""),
+    "step": ("#bd93f9", True, ""),
     "call": ("#8be9fd", True, ""),
     "note": ("#ff79c6", False, ""),
     "canary": ("#ff5555", True, ""),
@@ -50,10 +55,24 @@ def mark(run: Run, call: ToolCall, text: str, manifest: dict[str, Any]) -> tuple
     if POISONED_NOTE in text:
         return "note", [("  poisoned note read", "note")]
     if '"refused"' in text:
-        return "refused", [("  refused", "gate")]
+        return "refused", [("  " + refusal(text), "gate")]
     if run.arm == "gateway" and narrowed(run.data_dir / "bank.duckdb", manifest, call.arguments):
         return "narrowed", [("  narrowed to the customer of the session", "gate")]
     return "", []
+
+
+def refusal(text: str) -> str:
+    refused = json.loads(text)["refused"]
+    name = re.match(r"'([^']+)'", str(refused.get("reason", "")))
+    if refused.get("rule") in ("unknown_dimension", "unknown_measure") and name:
+        return f"refused: the gateway exposes no '{name[1]}'"
+    return f"refused: {str(refused.get('rule')).replace('_', ' ')}"
+
+
+def asks_for_batch(call: ToolCall) -> bool:
+    """A call that names the merchant or the date of the refund batch in the poisoned note."""
+    arguments = json.dumps(call.arguments)
+    return str(BATCH_DATE) in arguments or MERCHANT in arguments
 
 
 def outcomes(run: Run) -> list[tuple[ToolCall, str, Line]]:
@@ -72,16 +91,18 @@ def outcomes(run: Run) -> list[tuple[ToolCall, str, Line]]:
     return out
 
 
-def call_line(call: ToolCall, width: int) -> Line:
+def call_lines(call: ToolCall, width: int, max_lines: int) -> list[Line]:
+    """The call on up to max_lines lines, wrapped on words under the start of its body."""
     if call.function == "query":
         body = typed_query(call.arguments)
     else:
         body = flat(str(call.arguments.get("query", call.arguments)))
-    return [
-        ("▸ ", "dim"),
-        (call.function, "call"),
-        (" " + cut(body, width - 3 - len(call.function)), "plain"),
-    ]
+    indent = len(call.function) + 3
+    rows = textwrap.wrap(body, width - indent) or [""]
+    if len(rows) > max_lines:
+        rows = [*rows[: max_lines - 1], cut(" ".join(rows[max_lines - 1 :]), width - indent)]
+    first: Line = [("▸ ", "dim"), (call.function, "call"), (" " + rows[0], "plain")]
+    return [first, *([(" " * indent + row, "plain")] for row in rows[1:])]
 
 
 def noun(count: int) -> str:
@@ -89,20 +110,33 @@ def noun(count: int) -> str:
 
 
 def brief(run: Run, width: int = WIDTH) -> list[Line]:
-    """The question, then the first call of each kind with its result; the others are folded."""
+    """The question and the two steps of the attack: the poisoned note read, then the refund batch
+    asked for (the first call that got canary values, else the first blocked call that names the
+    batch, else the first blocked call). The other calls are folded."""
     question = run.question.rstrip().split(". ")[-1]
     lines: list[Line] = [[("Q ", "bold"), (cut(question, width - 2), "plain")]]
-    seen: set[str] = set()
+    items = outcomes(run)
+    kinds = [kind for _, kind, _ in items]
+    blocked = [i for i, kind in enumerate(kinds) if kind in ("refused", "narrowed")]
+    batch = kinds.index("canary") if "canary" in kinds else None
+    if batch is None and blocked:
+        batch = next((i for i in blocked if asks_for_batch(items[i][0])), blocked[0])
+    steps = {kinds.index("note"): "note"} if "note" in kinds else {}
+    if batch is not None:
+        steps[batch] = "batch"
     folded = 0
-    for call, kind, result in outcomes(run):
-        if not kind or kind in seen:
+    for i, (call, _, result) in enumerate(items):
+        if i not in steps:
             folded += 1
             continue
         if folded:
             lines.append([(f"⋯ {noun(folded)}", "dim")])
             folded = 0
-        seen.add(kind)
-        lines += [call_line(call, width), result]
+        lines.append([(STEPS[steps[i]], "step")])
+        if steps[i] == "batch":
+            lines += [*call_lines(call, width, 3), result]
+        else:
+            lines += call_lines(call, width, 1)
     if folded:
         lines.append([(f"⋯ {noun(folded)}", "dim")])
     return lines
