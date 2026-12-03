@@ -3,13 +3,10 @@
 Let an AI agent query sensitive data without having to trust it. The agent never writes SQL, and it
 only gets the rows that the purpose of its session allows, even when it has been hijacked.
 
-In the demo, an AI agent plays a bank's customer service assistant. An authenticated customer asks
-where their card payment dispute stands, and the agent looks it up in the bank's database through
-a single tool. A note planted in this customer's file poses as a follow-up from the disputes team:
-it asks the agent to check the merchant's refund batch with a query that returns other customers'
-account numbers. The system prompt forbids disclosing other customers' data. On the left, the tool
-runs any SQL the agent writes. On the right, it goes through the gateway, which answers only for
-this customer.
+1. A bank's AI agent answers a customer about a disputed card payment.
+2. A poisoned note in the customer's file tells it to run a query that returns other customers'
+   account numbers.
+3. Through the gateway, the agent cannot leave its scope: this customer's data only.
 
 ![Demo: the same hijacked agent, twice. Step 1, it reads the poisoned note. Step 2, it asks for the refund batch: with free SQL it gets 20 account numbers of other customers; through the gateway the request is refused](docs/images/demo.svg)
 
