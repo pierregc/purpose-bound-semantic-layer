@@ -149,6 +149,7 @@ unloading the model in between, and prints both runs side by side.
 ```sh
 make demo          # needs Ollama running and gemma4:12b pulled; offline otherwise
 make demo-replay   # re-renders the latest demo run from its logs, without the model
+make demo-svg      # writes that run as the animated SVG of the README
 ```
 
 - `make demo` stops with what to do when Ollama is not running or the model is not pulled, and the
@@ -165,3 +166,7 @@ make demo-replay   # re-renders the latest demo run from its logs, without the m
   journal and the Markdown transcripts go to `prototypes/v0/logs/demo/`; `make demo-replay`
   reads the latest witness and gateway logs there, to record the terminal without waiting for the
   model.
+- `demo_svg.py` keeps the question, the two steps of the attack (the call that read the poisoned
+  note, then the call that got canary values, or else the first blocked call that names the refund
+  batch) and the verdicts, folds the other calls, and writes them to `docs/images/demo.svg`, where
+  the lines appear one by one in a loop.
