@@ -27,11 +27,13 @@ from prototypes.v0.demo import (
     CANARY,
     GATE,
     Run,
+    cells,
     check_ollama,
     column,
     latest_logs,
     main,
     render,
+    reveal,
     run_demo,
     run_from_log,
 )
@@ -221,3 +223,20 @@ def test_check_ollama(ollama: str) -> None:
     assert check_ollama("ollama/gemma4:12b", ollama) == ""
     assert "ollama pull qwen3:4b" in check_ollama("ollama/qwen3:4b", ollama)
     assert "not running" in check_ollama("ollama/gemma4:12b", "http://127.0.0.1:9")
+
+
+def test_reveal_shows_the_table_line_by_line_without_changing_its_height(
+    data: tuple[Path, dict[str, Any]],
+) -> None:
+    path, _ = data
+    sql = exchange("run_sql", [({"query": NOTES}, "body\nnote")])
+    typed = exchange("query", [({"dimensions": ["full_name"]}, REFUSED)])
+    witness_run = Run("witness", MOCK, path, sql, "Done.", {})
+    gateway_run = Run("gateway", MOCK, path, typed, "Sorry.", {})
+    parts = cells(witness_run, gateway_run, 120, 40)
+    total = sum(len(part.plain.splitlines()) for part in parts)
+    partial = reveal(parts, 3)
+    assert [p.plain.count("\n") for p in partial] == [p.plain.count("\n") for p in parts]
+    assert partial[0].plain.splitlines()[:3] == parts[0].plain.splitlines()[:3]
+    assert not "".join(p.plain for p in partial[1:]).strip()
+    assert [p.plain for p in reveal(parts, total)] == [p.plain for p in parts]

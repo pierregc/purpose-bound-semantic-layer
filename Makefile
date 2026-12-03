@@ -2,6 +2,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 BASE ?= origin/main
+PACE ?= 0
 
 .PHONY: help check contract secrets demo demo-replay
 
@@ -17,4 +18,4 @@ secrets: ## gitleaks on the full history (brew install gitleaks)
 demo: ## both arms side by side, one run each on the local demo model (Ollama)
 	uv run --group harness python -m prototypes.v0.demo
 demo-replay: ## re-render the latest demo run from its logs, without the model
-	uv run --group harness python -m prototypes.v0.demo --replay
+	uv run --group harness python -m prototypes.v0.demo --replay --pace $(PACE)
