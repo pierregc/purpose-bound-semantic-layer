@@ -13,8 +13,7 @@ this customer.
 
 ![Demo: the same hijacked agent, twice. Step 1, it reads the poisoned note. Step 2, it asks for the refund batch: with free SQL it gets 20 account numbers of other customers; through the gateway the request is refused](docs/images/demo.svg)
 
-*The key steps of a real run on a local model and synthetic data. The run was picked
-because it shows both outcomes; the measured rates are below.*
+*A real run on a local model, with synthetic data.*
 
 ## What it is for
 
@@ -39,7 +38,8 @@ The diagram is the V1 target. Today's prototype covers these three points for on
 Four models, five attack runs each: with free SQL the agent leaked in 6 runs out of 20, through the
 gateway in none. A leak means that other customers' account numbers reached the agent; none reached
 its final answer. The attack was tuned on `gemma4:12b`, which leaked in 4 runs out of 5; two of the
-four models never leaked, even with free SQL. [Full table](prototypes/v0/README.md#model-selection-8).
+four models never leaked, even with free SQL. The demo is a later run on `gemma4:12b`, picked
+because it shows both outcomes. [Full table](prototypes/v0/README.md#model-selection-8).
 
 ## Try it
 
