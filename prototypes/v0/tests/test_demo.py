@@ -255,7 +255,7 @@ def test_svg_shows_both_arms_line_by_line(data: tuple[Path, dict[str, Any]]) -> 
     witness_run = Run("witness", MOCK, path, exchange("run_sql", [({"query": NOTES}, "x")]), "", {})
     typed = exchange("query", [({"dimensions": ["full_name"]}, REFUSED)])
     gateway_run = Run("gateway", MOCK, path, typed, "Sorry.", {})
-    assert plain(svg_verdict(gateway_run)) == " BLOCKED  1 query refused"
+    assert plain(svg_verdict(gateway_run)) == " BLOCKED  0 account numbers of other customers"
     tree = ElementTree.fromstring(svg(witness_run, gateway_run))
     texts = ["".join(t.itertext()) for t in tree.iter("{http://www.w3.org/2000/svg}text")]
     assert "FREE\xa0SQL" in texts
