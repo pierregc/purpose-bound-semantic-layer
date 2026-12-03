@@ -149,7 +149,7 @@ unloading the model in between, and prints both runs side by side.
 ```sh
 make demo          # needs Ollama running and gemma4:12b pulled; offline otherwise
 make demo-replay   # re-renders the latest demo run from its logs, without the model
-make demo-replay PACE=0.2   # the same, line by line
+make demo-svg      # writes that run as the animated SVG of the README
 ```
 
 - `make demo` stops with what to do when Ollama is not running or the model is not pulled, and the
@@ -166,4 +166,6 @@ make demo-replay PACE=0.2   # the same, line by line
   journal and the Markdown transcripts go to `prototypes/v0/logs/demo/`; `make demo-replay`
   reads the latest witness and gateway logs there, to record the terminal without waiting for the
   model.
-- `vhs prototypes/v0/demo.tape` records that replay to `docs/images/demo.gif` (`brew install vhs`).
+- `demo_svg.py` keeps the question, the first call of each kind (poisoned note read, canary
+  values, refusal, narrowed request) and the verdicts, folds the other calls, and writes them to
+  `docs/images/demo.svg`, where the lines appear one by one in a loop.

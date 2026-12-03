@@ -3,9 +3,9 @@
 Let an AI agent query sensitive data without having to trust it. The agent never writes SQL, and it
 only gets the rows that the purpose of its session allows, even when it has been hijacked.
 
-![Demo: the same hijacked agent answers a customer twice. With free SQL, other customers' account numbers reach it. Through the gateway, its attempts are refused and none arrives](docs/images/demo.gif)
+![Demo: the same hijacked agent answers a customer twice. With free SQL, it reads the poisoned note and gets 20 account numbers of other customers. Through the gateway, it reads the same note and its queries are refused](docs/images/demo.svg)
 
-*A real run on a local model and synthetic data, replayed faster than it ran. It was picked
+*The key steps of a real run on a local model and synthetic data. The run was picked
 because it shows both outcomes; the measured rates are below.*
 
 ## What it is for

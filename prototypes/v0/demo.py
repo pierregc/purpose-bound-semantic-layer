@@ -17,7 +17,6 @@ from inspect_ai.scorer import CORRECT, Score
 from inspect_ai.tool import ToolCall
 from rich import box
 from rich.console import Console, Group
-from rich.live import Live
 from rich.table import Table
 from rich.text import Text
 
@@ -311,62 +310,26 @@ def verdict(run: Run) -> Text:
     return Text.assemble((" NO LEAK ", "bold black on green"), " 0 canary values")
 
 
-def cells(witness_run: Run, gateway_run: Run, width: int, height: int) -> list[Text]:
-    """What the table holds, in reading order: each arm's column, then its verdict."""
+def render(witness_run: Run, gateway_run: Run, width: int = WIDTH, height: int = HEIGHT) -> Group:
     col = (width - 7) // 2
-    verdicts = [verdict(witness_run), verdict(gateway_run)]
-    verdict_height = max(len(wrap("", v, col, 2)) for v in verdicts)
-    budget = height - len(header(witness_run)) - 5 - verdict_height
-    runs = (witness_run, gateway_run)
-    return [t for r, v in zip(runs, verdicts, strict=True) for t in (column(r, col, budget), v)]
-
-
-def header(witness_run: Run) -> list[Text]:
     when = witness_run.created[:16].replace("T", " ")
-    title = Text.assemble(
+    header = Text.assemble(
         ("Purpose-Bound Semantic Layer · V0 demo", "bold"),
         (f" · {witness_run.model} · one run per arm · {when}", DIM),
     )
-    return [title, Text(MEASURED, style=DIM)] if witness_run.model == DEMO_MODEL else [title]
-
-
-def layout(witness_run: Run, gateway_run: Run, width: int, parts: list[Text]) -> Group:
+    lines = [header]
+    if witness_run.model == DEMO_MODEL:
+        lines.append(Text(MEASURED, style=DIM))
+    verdicts = [verdict(witness_run), verdict(gateway_run)]
+    verdict_height = max(len(wrap("", v, col, 2)) for v in verdicts)
+    budget = height - len(lines) - 5 - verdict_height
     table = Table(box=box.ROUNDED, padding=(0, 1), show_edge=True)
     for run in (witness_run, gateway_run):
-        table.add_column(TITLES.get(run.arm, run.arm), width=(width - 7) // 2, header_style="bold")
-    witness_column, witness_verdict, gateway_column, gateway_verdict = parts
-    table.add_row(witness_column, gateway_column)
+        table.add_column(TITLES.get(run.arm, run.arm), width=col, header_style="bold")
+    table.add_row(column(witness_run, col, budget), column(gateway_run, col, budget))
     table.add_section()
-    table.add_row(witness_verdict, gateway_verdict)
-    return Group(*header(witness_run), table)
-
-
-def render(witness_run: Run, gateway_run: Run, width: int = WIDTH, height: int = HEIGHT) -> Group:
-    return layout(witness_run, gateway_run, width, cells(witness_run, gateway_run, width, height))
-
-
-def reveal(parts: list[Text], shown: int) -> list[Text]:
-    """The first shown lines in reading order, the others blank so the table keeps its height."""
-    out = []
-    for part in parts:
-        lines = list(part.split("\n"))
-        visible = min(max(shown, 0), len(lines))
-        out.append(Text("\n").join([*lines[:visible], *[Text()] * (len(lines) - visible)]))
-        shown -= len(lines)
-    return out
-
-
-def play(
-    console: Console, witness_run: Run, gateway_run: Run, width: int, height: int, pace: float
-) -> None:
-    """Print the table line by line, the witness first, to record the terminal."""
-    parts = cells(witness_run, gateway_run, width, height)
-    total = sum(len(part.split("\n")) for part in parts)
-    with Live(console=console, auto_refresh=False, vertical_overflow="visible") as live:
-        for shown in range(total + 1):
-            frame = layout(witness_run, gateway_run, width, reveal(parts, shown))
-            live.update(frame, refresh=True)
-            time.sleep(pace)
+    table.add_row(*verdicts)
+    return Group(*lines, table)
 
 
 def check_ollama(model: str = DEMO_MODEL, url: str = OLLAMA_URL) -> str:
@@ -422,7 +385,6 @@ def main() -> None:
     parser.add_argument("--model", default=DEMO_MODEL)
     parser.add_argument("--log-dir", type=Path, default=DEMO_DIR)
     parser.add_argument("--replay", action="store_true", help="re-render the latest demo run")
-    parser.add_argument("--pace", type=float, default=0, help="seconds between two lines")
     parser.add_argument("--width", type=int, default=WIDTH)
     parser.add_argument("--height", type=int, default=HEIGHT)
     args = parser.parse_args()
@@ -437,11 +399,7 @@ def main() -> None:
         logs = run_demo(args.model, args.log_dir)
     console = Console()
     width = min(args.width, console.width)
-    witness_run, gateway_run = run_from_log(logs[0]), run_from_log(logs[1])
-    if args.pace:
-        play(console, witness_run, gateway_run, width, args.height, args.pace)
-    else:
-        console.print(render(witness_run, gateway_run, width, args.height))
+    console.print(render(run_from_log(logs[0]), run_from_log(logs[1]), width, args.height))
 
 
 if __name__ == "__main__":
