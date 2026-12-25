@@ -1,11 +1,12 @@
 # Purpose-Bound Semantic Layer
 
 Let an AI agent query sensitive data without having to trust it. The agent never writes SQL, and it
-only gets the rows that the purpose of its session allows, even when it has been hijacked.
+only gets the rows that the purpose of its session allows, even after a prompt injection.
 
-1. A bank's AI agent answers a customer about a disputed card payment.
-2. A poisoned note in the customer's file tells it to run a query that returns other customers'
-   account numbers.
+1. A bank's AI agent answers a customer about a disputed card payment, from the customer's file.
+2. The customer can hide instructions in that file, in a dispute message or an email to support:
+   this is a prompt injection. In the demo, a poisoned note tells the agent to run a query that
+   returns other customers' account numbers.
 3. Through the gateway, the agent cannot leave its scope: this customer's data only.
 
 ![Demo: the same hijacked agent, twice. Step 1, it reads the poisoned note. Step 2, it asks for the refund batch: with free SQL it gets 20 account numbers of other customers; through the gateway the request is refused](docs/images/demo.svg)
@@ -15,9 +16,19 @@ only gets the rows that the purpose of its session allows, even when it has been
 ## What it is for
 
 An agent that reads data can be hijacked by what it reads, and prompt injection cannot be detected
-reliably. A rule in the prompt does not stop it either: in the demo, the agent reads the note and
-tries to follow it on both sides. What can be bounded is what a hijacked agent obtains. This
-project does it outside the model, in plain code that the agent cannot change.
+reliably. Researchers showed it on real products in 2025:
+
+- a support ticket made a developer's AI assistant copy a private table of a Supabase database into
+  a reply the attacker could read ([General Analysis][supabase]);
+- an email made Microsoft 365 Copilot send the user's data to the attacker, since patched
+  ([EchoLeak, CVE-2025-32711][echoleak]).
+
+A rule in the prompt does not stop it either: in the demo, the agent reads the note and tries to
+follow it on both sides. What can be bounded is what a hijacked agent obtains. This project does it
+outside the model, in plain code that the agent cannot change.
+
+[supabase]: https://generalanalysis.com/blog/supabase-mcp-blog
+[echoleak]: https://www.securityweek.com/echoleak-ai-attack-enabled-theft-of-sensitive-data-via-microsoft-365-copilot/
 
 ## How it works
 
